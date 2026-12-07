@@ -5,6 +5,7 @@ import math
 
 from controller import Keyboard, Supervisor
 
+from dashboard_results import make_snapshot, write_snapshot
 from detection import THERMAL_MODE, VisualShapeDeerDetector
 from thermal_detection import (
     DEER_DEFS,
@@ -397,7 +398,18 @@ class WildlifeSurveyDrone(Supervisor):
             return
         if self.detector.mode != THERMAL_MODE:
             self.detections = self.detector.detect(self.camera)
+            self._write_dashboard_results(now)
         self.next_detection_time = now + self.detection_interval
+
+    def _write_dashboard_results(self, now):
+        snapshot = make_snapshot(self.detections, self.detector.mode, now)
+        try:
+            write_snapshot(snapshot)
+            self._dashboard_write_failed = False
+        except (OSError, ValueError):
+            if not getattr(self, "_dashboard_write_failed", False):
+                print("[dashboard] Could not write results; will retry next detection.")
+            self._dashboard_write_failed = True
 
     def set_hud_text(
         self,
