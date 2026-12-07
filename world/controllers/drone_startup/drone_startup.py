@@ -3,7 +3,10 @@
 from pathlib import Path
 import sys
 
+from dashboard_process import start_publisher, stop_publisher
+
 DRONE_MODE = "drone_tracker"  # "patrol" or "drone_tracker"
+DASHBOARD_PUBLISH = True  # Explicit opt-in; credentials must be inherited by Webots.
 
 
 def main():
@@ -22,7 +25,11 @@ def main():
     else:
         raise ValueError(f"Unknown DRONE_MODE {DRONE_MODE!r}; use 'patrol' or 'drone_tracker'")
     print(f"[startup] Drone mode: {DRONE_MODE}")
-    drone.run()
+    publisher = start_publisher(DASHBOARD_PUBLISH, DRONE_MODE)
+    try:
+        drone.run()
+    finally:
+        stop_publisher(publisher)
 
 
 if __name__ == "__main__":

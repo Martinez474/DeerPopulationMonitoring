@@ -103,3 +103,134 @@ from the repository root with `python world/scripts/generate_island_forest.py`.
 These original positions include ocean areas. The forest can affect simulation
 performance. The thermal shrub model remains specific to the three survey
 shrubs; forest trees are not assigned individual material temperatures.
+
+## AI detection environment
+
+This branch adds a YOLO backend using
+`yolo_exported_models_and_weights/best.pt` (class `0: deer`).
+
+```bash
+pyenv install -s 3.12.11
+pyenv local 3.12.11
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+Set the Python interpreter used by Webots to the **absolute path** of this
+project's `.venv/bin/python`. The base pyenv interpreter does not automatically
+use packages installed inside `.venv`.
+
+Select `DRONE_MODE = "drone_tracker"` in `drone_startup.py`. In
+`world/controllers/drone_tracker/drone_tracker.py`, `DETECTION_BACKEND = "yolo"`
+selects the RGB detector; press T to switch from the initial thermal view.
+Reload the world after changing settings. Patrol mode does not run detection.
+
+YOLO reads camera pixels, retains all qualifying deer boxes, and reports a count
+in the HUD. The default confidence is 0.35 and inference size is 640. Inference
+runs at most every 0.2 simulation seconds and is synchronous, so slow inference
+can reduce simulation speed. The first prediction includes model warmup.
+Simulator segmentation remains enabled for thermal synthesis; RGB YOLO uses
+only camera pixels and currently displays counts rather than YOLO boxes. IDs and 3D locations
+are `None` because image detection does not supply them.
+
+## Live detection dashboard
+
+The tracker writes current-frame results atomically to
+`world/recordings/latest_detection.json` after every detection update. This
+contains metadata only; it does not enable image recording. Start the world in
+`drone_tracker` mode, then run this separate process from the repository root:
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python mock_dashboard.py
+```
+
+The default is **local preview only**, with no Adafruit connection. The script
+polls once per second, displays new snapshots, and waits if the file is missing,
+malformed, or more than 30 wall-clock seconds old. Pausing Webots eventually
+makes its last snapshot stale; existing cloud values remain until fresh results
+are published. `--once` reads once and exits.
+
+To explicitly enable cloud publishing, configure credentials in the terminal
+running the dashboard consumer (never commit credentials):
+
+```bash
+export AIO_USERNAME='your-username'
+read -r -s -p 'Adafruit IO key: ' AIO_KEY
+export AIO_KEY
+python mock_dashboard.py --publish
+```
+
+Publishing may trigger the dashboard's existing Adafruit SMS action. Preview
+and automated tests never publish. Network operations run in this separate
+process, so they cannot block Webots flight control. Failed sends retry on the
+next publishing interval; errors omit credential-bearing exception details.
+
+The default feed keys are `deer-count`, `avg-confidence`, `alert-status`, and
+`deer-threshold`. Match your existing keys with `--count-feed`,
+`--confidence-feed`, `--alert-feed`, and `--threshold-feed` as needed. Updates
+use the newest snapshot, no more often than once every 15 wall-clock seconds;
+the same snapshot is not resent after successful publication. The threshold is
+read from Adafruit, never overwritten. Count greater than or equal to the
+threshold produces `Warning: Excessive deer count`; otherwise `Normal`.
+If the threshold cannot be read, count/confidence still publish but the alert
+feed is left unchanged for that cycle.
+
+Count means deer in the latest camera result, **not unique deer over a session**.
+Confidence is the arithmetic mean of available detection scores on a 0–1 scale.
+No detections, or detections without scores, produce `N/A`; use a text/value
+block for the confidence feed rather than a numeric-only gauge. Zero detections
+always update the count to zero. Multiple feed writes are not an atomic cloud
+transaction, so a failed request can leave temporarily mixed values until retry.
+
+Run offline checks with `python -m unittest discover -s tests -v`.
+
+Dashboard snapshots are currently written only for RGB detection updates.
+Thermal candidates are not published as confirmed deer; the last RGB snapshot
+will expire after 30 seconds while viewing thermal.
+
+### Start the publisher automatically from Webots
+
+In `world/controllers/drone_startup/drone_startup.py`, set:
+
+```python
+DRONE_MODE = "drone_tracker"
+DASHBOARD_PUBLISH = True
+```
+
+The default is `False` (no automatic cloud publishing). With `True`, the startup
+controller launches `mock_dashboard.py --publish` using the same Python
+interpreter as Webots. Flight and network publishing run in separate processes.
+Publisher messages appear in the Webots console. The publisher stops when its
+controller exits or reloads, including abrupt controller termination. Only one
+publisher can use a results file at a time; stop your manually launched publisher
+before enabling automatic startup. Preview consumers can still run alongside it.
+
+Credentials must be present in the environment **when Webots is launched**.
+Setting them in a terminal does not update an already-running Webots process.
+Close Webots, then launch it from the terminal where the variables are set:
+
+```bash
+source .venv/bin/activate
+export AIO_USERNAME='marsmars'
+read -r -s -p 'Adafruit IO key: ' AIO_KEY
+export AIO_KEY
+webots world/worlds/CatalinaIsland.wbt
+```
+
+Keep the Webots Python command set to this project's `.venv/bin/python` absolute
+path. Press **T** to switch from the initial thermal view to RGB detection;
+thermal candidates are not currently sent to the deer-count feed. Missing
+credentials disable the automatic publisher without stopping flight. Do not
+store the API key in controller code or Git.
+
+Each successful feed update now logs `Sent <feed>: <value>`. Errors identify the
+feed and HTTP status when available without exposing response bodies or keys.
+A failed confidence update does not prevent attempts to update other feeds.
+For a missing feed, verify its exact key; for `deer-threshold`, also provide an
+initial numeric value. Stale results messages mean Webots has not produced a
+fresh RGB snapshot in 30 seconds; they are separate from cloud request failures.
+Automatic publishing can trigger any SMS action configured on your account.
