@@ -10,7 +10,8 @@ from dataclasses import dataclass
 import math
 from typing import Sequence
 
-from thermal_detection import background_temperature_c, sunlight_fraction
+from thermal_detection import (background_temperature_c, solar_heating_fraction,
+                               sunlight_direction, sunlight_fraction)
 
 try:
     import numpy as np
@@ -22,6 +23,15 @@ SKY, TERRAIN, SHRUB, DEER = range(4)
 EMISSIVITY = (1.0, 0.96, 0.98, 0.97)
 SHRUB_RADIUS_XY = 2.6
 SHRUB_RADIUS_Z = 2.2
+# Illustrative thermal response times in hours, not calibrated measurements.
+SOLAR_RESPONSE_HOURS = (0.0, 3.0, 0.8, 0.3)
+SHRUB_SHADOW_OPACITY = 0.82
+
+
+def solar_responses(hour: float) -> tuple[float, float, float, float]:
+    """Calculate one solar response per surface type for the entire frame."""
+
+    return (0.0, *(solar_heating_fraction(hour, tau) for tau in SOLAR_RESPONSE_HOURS[1:]))
 
 
 @dataclass
@@ -56,23 +66,80 @@ def ray_ellipsoid_depth(origin, direction, center, horizontal_radius, vertical_r
     return max(0.0, near)
 
 
-def surface_temperature_c(surface: int, world_point, sun: float, ambient_c: float) -> float:
-    """Simple surface energy model with different heating and cooling rates."""
+def surface_temperature_c(surface, world_point, stored_sun, ambient_c, *,
+                          direct_sun=0.0, daylight=0.0, sin=math.sin, cos=math.cos):
+    """One surface model for scalar inputs and NumPy arrays."""
 
     x, y, z = world_point
     if surface == SKY:
         return ambient_c - 16.0
     if surface == DEER:
-        # Fur is cooler than core body temperature, and has mild texture.
-        return 27.5 + 0.12 * (ambient_c - 19.0) + 0.6 * sun + 0.35 * math.sin(x * 3.1 + y * 2.3 + z)
+        # Insulated fur exchanges heat with both the body and the surroundings.
+        body_heat = 0.27 * (38.5 - ambient_c)
+        return (ambient_c + body_heat + 0.8 * stored_sun + 2.6 * direct_sun
+                + 0.35 * sin(x * 3.1 + y * 2.3 + z))
     if surface == SHRUB:
         # Transpiring leaves stay closer to air temperature than sunlit soil.
-        return ambient_c - 1.2 + 2.0 * sun + 0.5 * math.sin(x * 0.7 + y * 0.4)
-    # Terrain has greater solar gain and retains some warmth after sunset.
-    solar_gain = 5.5 * sun
-    texture = 0.9 * math.sin(x * 0.045) * math.cos(y * 0.055)
+        return (ambient_c - 1.2 + 1.5 * stored_sun + 0.9 * direct_sun
+                + 0.5 * sin(x * 0.7 + y * 0.4))
+    # The slow component persists after dark. Shade cuts the direct term
+    # without immediately removing stored heat. Exposed soil also loses heat
+    # to the sky, most noticeably when the solar input is small.
+    solar_gain = 5.5 * stored_sun + 1.6 * direct_sun
+    sky_cooling = 1.2 * (1.0 - daylight)
+    texture = 0.9 * sin(x * 0.045) * cos(y * 0.055)
     altitude_cooling = 0.006 * (z - 200.0)
-    return ambient_c - 0.8 + solar_gain + texture - altitude_cooling
+    return ambient_c - 0.4 + solar_gain + texture - sky_cooling - altitude_cooling
+
+
+def _shadow_rays(hour, shrubs):
+    """Project a ray toward the sun in ellipsoid coordinates."""
+
+    if not shrubs or sunlight_fraction(hour) <= 1e-8:
+        return None
+    sunward = [-value for value in sunlight_direction(hour)]
+    ray = (sunward[0] / SHRUB_RADIUS_XY, sunward[1] / SHRUB_RADIUS_XY,
+           sunward[2] / SHRUB_RADIUS_Z)
+    ray_length_sq = sum(axis * axis for axis in ray)
+    return ray, ray_length_sq
+
+
+def _direct_fraction(points, ray, ray_length_sq, shrubs, array=None):
+    """Find the transmitted direct sunlight through the shrub ellipsoids."""
+
+    if array is not None:
+        # Project onto a plane normal to world Z along the sunlight. Only
+        # points in a canopy's projected bounds need the full ray calculation.
+        slope_x = ray[0] * SHRUB_RADIUS_XY / (ray[2] * SHRUB_RADIUS_Z)
+        slope_y = ray[1] * SHRUB_RADIUS_XY / (ray[2] * SHRUB_RADIUS_Z)
+        extent_x = math.hypot(SHRUB_RADIUS_XY, slope_x * SHRUB_RADIUS_Z)
+        extent_y = math.hypot(SHRUB_RADIUS_XY, slope_y * SHRUB_RADIUS_Z)
+        projected_x = points[0] - slope_x * points[2]
+        projected_y = points[1] - slope_y * points[2]
+        fraction = array.ones_like(projected_x)
+        for cx, cy, cz in shrubs:
+            possible = ((points[2] < cz + SHRUB_RADIUS_Z)
+                        & (array.abs(projected_x - (cx - slope_x * cz)) <= extent_x)
+                        & (array.abs(projected_y - (cy - slope_y * cz)) <= extent_y))
+            x = (points[0][possible] - cx) / SHRUB_RADIUS_XY
+            y = (points[1][possible] - cy) / SHRUB_RADIUS_XY
+            z = (points[2][possible] - cz) / SHRUB_RADIUS_Z
+            toward_center = -(x * ray[0] + y * ray[1] + z * ray[2])
+            overlap = 1.0 - (x * x + y * y + z * z - toward_center ** 2 / ray_length_sq)
+            overlap = array.where(toward_center > 0.0, overlap, 0.0)
+            fraction[possible] *= 1.0 - SHRUB_SHADOW_OPACITY * array.sqrt(array.clip(overlap, 0.0, 1.0))
+        return fraction
+
+    fraction = 1.0
+    for cx, cy, cz in shrubs:
+        x = (points[0] - cx) / SHRUB_RADIUS_XY
+        y = (points[1] - cy) / SHRUB_RADIUS_XY
+        z = (points[2] - cz) / SHRUB_RADIUS_Z
+        toward_center = -(x * ray[0] + y * ray[1] + z * ray[2])
+        overlap = 1.0 - (x * x + y * y + z * z - toward_center ** 2 / ray_length_sq)
+        if toward_center > 0.0 and overlap > 0.0:
+            fraction *= 1.0 - SHRUB_SHADOW_OPACITY * math.sqrt(min(overlap, 1.0))
+    return fraction
 
 
 def apparent_temperature_c(surface_c: float, emissivity: float, reflected_c: float,
@@ -120,7 +187,9 @@ def render_temperature_frame(
         )
 
     ambient_c = background_temperature_c(hour)
-    sun = sunlight_fraction(hour)
+    solar = solar_responses(hour)
+    daylight = sunlight_fraction(hour)
+    shadow_rays = _shadow_rays(hour, shrubs)
     ambient_radiance = (ambient_c + 273.15) ** 4
     temperatures = [0.0] * (width * height)
     surfaces = bytearray(width * height)
@@ -191,7 +260,11 @@ def render_temperature_frame(
                             surface = SHRUB
                             break
 
-            temperature = surface_temperature_c(surface, point, sun, ambient_c)
+            direct_sun = daylight
+            if shadow_rays is not None and surface in (TERRAIN, DEER):
+                direct_sun *= _direct_fraction(point, *shadow_rays, shrubs)
+            temperature = surface_temperature_c(surface, point, solar[surface], ambient_c,
+                                                direct_sun=direct_sun, daylight=daylight)
             # Reflected and atmospheric temperatures both equal the ambient
             # reference here, so their radiance terms can be combined.
             transmission = math.exp(-0.00018 * distance)
@@ -215,7 +288,8 @@ def _render_temperature_frame_numpy(
     """Calculate the same surface model in arrays when NumPy is available."""
 
     ambient_c = background_temperature_c(hour)
-    sun = sunlight_fraction(hour)
+    solar = solar_responses(hour)
+    daylight = sunlight_fraction(hour)
     depth = np.asarray(depths, dtype=np.float64).reshape(height, width)
     valid = np.isfinite(depth) & (depth > 0.0)
     safe_depth = np.where(valid, depth, 0.0)
@@ -263,27 +337,19 @@ def _render_temperature_frame_numpy(
         )
         surfaces[visible_canopy] = SHRUB
 
+    shadow_rays = _shadow_rays(hour, shrubs)
+    direct_sun = (daylight * _direct_fraction(points, *shadow_rays, shrubs, array=np)
+                  if shadow_rays is not None else daylight)
     temperatures = np.empty((height, width), dtype=np.float64)
-    sky = surfaces == SKY
-    deer = surfaces == DEER
-    shrub = surfaces == SHRUB
-    terrain = surfaces == TERRAIN
-    temperatures[sky] = ambient_c - 16.0
-    temperatures[deer] = (
-        27.5 + 0.12 * (ambient_c - 19.0) + 0.6 * sun
-        + 0.35 * np.sin(points[0][deer] * 3.1 + points[1][deer] * 2.3
-                        + points[2][deer])
-    )
-    temperatures[shrub] = (
-        ambient_c - 1.2 + 2.0 * sun
-        + 0.5 * np.sin(points[0][shrub] * 0.7 + points[1][shrub] * 0.4)
-    )
-    temperatures[terrain] = (
-        ambient_c - 0.8 + 5.5 * sun
-        + 0.9 * np.sin(points[0][terrain] * 0.045)
-        * np.cos(points[1][terrain] * 0.055)
-        - 0.006 * (points[2][terrain] - 200.0)
-    )
+    temperatures[surfaces == SKY] = ambient_c - 16.0
+    for surface in (TERRAIN, SHRUB, DEER):
+        pixels = surfaces == surface
+        exposure = daylight
+        if shadow_rays is not None and surface in (TERRAIN, DEER):
+            exposure = direct_sun[pixels]
+        temperatures[pixels] = surface_temperature_c(
+            surface, tuple(axis[pixels] for axis in points), solar[surface], ambient_c,
+            direct_sun=exposure, daylight=daylight, sin=np.sin, cos=np.cos)
 
     distance = np.where(valid, safe_depth * np.sqrt(1.0 + local_y ** 2 + local_z ** 2), 500.0)
     ambient_radiance = (ambient_c + 273.15) ** 4
