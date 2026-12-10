@@ -12,7 +12,7 @@ from detection import DeerDetection
 
 DAY_SECONDS = 600.0
 START_HOUR = 6.0
-DEER_DEFS = tuple(f"THERMAL_DEER_{number}" for number in range(1, 11))
+DEER_DEFS = tuple(f"THERMAL_DEER_{number}" for number in range(1, 32))
 # Approximate 1991-2020 monthly daily low/high normals (C) for NOAA station
 # USW00023191, Avalon Catalina Airport. August is the default survey scenario.
 # Station elevation is about 488 m; local weather and shaded ground will differ.

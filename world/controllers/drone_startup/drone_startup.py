@@ -5,7 +5,7 @@ import sys
 
 from dashboard_process import start_publisher, stop_publisher
 
-DRONE_MODE = "drone_tracker"  # "patrol" or "drone_tracker"
+DRONE_MODE = "patrol"  # "patrol" or "drone_tracker"
 DASHBOARD_PUBLISH = True  # Explicit opt-in; credentials must be inherited by Webots.
 
 

@@ -26,8 +26,16 @@ No obstacle avoidance is performed for trees or other objects.
 import csv
 import math
 from pathlib import Path
+import sys
 
-from controller import Robot
+from controller import Supervisor
+
+# Reuse the same detector, thermal renderer, and camera-view implementation as
+# the manual survey controller without making patrol import its flight logic.
+TRACKER_CONTROLLER = Path(__file__).resolve().parents[1] / "drone_tracker"
+if str(TRACKER_CONTROLLER) not in sys.path:
+    sys.path.insert(0, str(TRACKER_CONTROLLER))
+from patrol_vision import PatrolVision
 
 
 def clamp(value, low, high):
@@ -70,7 +78,7 @@ def load_route_csv(filename):
     return tuple(waypoint for _, waypoint in ordered_waypoints)
 
 
-class Mavic(Robot):
+class Mavic(Supervisor):
     K_VERTICAL_THRUST = 68.5
     K_VERTICAL_OFFSET = 0.6
     K_VERTICAL_P = 3.0
@@ -101,8 +109,9 @@ class Mavic(Robot):
         for sensor in (self.camera, self.imu, self.gps, self.gyro):
             sensor.enable(self.time_step)
 
-        self.camera_pitch_motor = self.getDevice("camera pitch")
-        self.camera_pitch_motor.setPosition(0.7)
+        self.vision = PatrolVision(self, self.time_step)
+        self.vision_enabled = True
+
         self.motors = [self.getDevice(name) for name in (
             "front left propeller", "front right propeller",
             "rear left propeller", "rear right propeller",
@@ -187,10 +196,25 @@ class Mavic(Robot):
             "trees and other obstacles are not avoided.",
             flush=True,
         )
+        print(
+            "[patrol] Thermal starts automatically; T: RGB/thermal, "
+            "V: third-person view, O: advance thermal time.",
+            flush=True,
+        )
 
         last_report = self.getTime()
         yaw_disturbance = pitch_disturbance = 0.0
         while self.step(self.time_step) != -1:
+            now = self.getTime()
+            if self.vision_enabled:
+                try:
+                    self.vision.update(now)
+                except Exception as error:
+                    print(
+                        f"[patrol] Vision disabled after an error; route continues: {error}",
+                        flush=True,
+                    )
+                    self.vision_enabled = False
             roll, pitch, yaw = self.imu.getRollPitchYaw()
             x, y, altitude = self.gps.getValues()
             roll_velocity, pitch_velocity, yaw_rate = self.gyro.getValues()

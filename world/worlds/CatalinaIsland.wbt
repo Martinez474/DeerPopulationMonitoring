@@ -1,8 +1,9 @@
-#VRML_SIM R2025a utf8
+#VRML_SIM R2027a utf8
 
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
 EXTERNPROTO "../protos/Deer.proto"
+EXTERNPROTO "../protos/ThermalShrub.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/dji/mavic/protos/Mavic2Pro.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/trees/protos/Forest.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/factory/manhole/protos/SquareManhole.proto"
@@ -17,9 +18,10 @@ WorldInfo {
 }
 DEF SURVEY_VIEWPOINT Viewpoint {
   fieldOfView 1.0472
-  position 23868 17007 220
+  orientation 0.09474951243423475 0.04762951776871752 -0.9943610807602006 2.214530779413007
+  position 34991.12645599355 15799.346763897576 18.86171781627534
   followType "None"
-  followSmoothness 0
+  followSmoothness 0.15
 }
 TexturedBackground {
 }
@@ -28,9 +30,9 @@ TexturedBackgroundLight {
   castShadows FALSE
 }
 DEF SURVEY_SUN DirectionalLight {
-  color 1 0.7526179460290614 0.5547123028523107
-  direction -0.9950344666526093 0.010420357477822008 -0.0989839700324833
-  intensity 0.015707676174368704
+  color 1 0.8926783919211079 0.8068211054579943
+  direction -0.6093076379252909 0.42347984019198603 -0.6703797635048903
+  intensity 0.8560703515266476
 }
 DEF Environment Group {
   children [
@@ -41,6 +43,11 @@ DEF Environment Group {
     }
     DEF Shrubs Group {
       children [
+        DEF THERMAL_SHRUB_24 ThermalShrub {
+          translation 34441.4 15754.3 36.104
+          name "Catalina thermal shrub 11(1)"
+          color 0.16 0.27 0.1
+        }
         DEF THERMAL_SHRUB_1 Solid {
           translation 23888 17016.2 203.126
           children [
@@ -125,10 +132,109 @@ DEF Environment Group {
             ]
           }
         }
+        DEF THERMAL_SHRUB_4 ThermalShrub {
+          translation 34948.04 15691.2 19.646
+          name "Catalina thermal shrub 4"
+        }
+        DEF THERMAL_SHRUB_5 ThermalShrub {
+          translation 34862.93 15606.71 26.857
+          name "Catalina thermal shrub 5"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_6 ThermalShrub {
+          translation 34839.31 15705.84 4.451
+          name "Catalina thermal shrub 6"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_7 ThermalShrub {
+          translation 34892.5 15651.26 22.914
+          name "Catalina thermal shrub 7"
+        }
+        DEF THERMAL_SHRUB_8 ThermalShrub {
+          translation 34897.91 15581.98 39.911
+          name "Catalina thermal shrub 8"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_9 ThermalShrub {
+          translation 34869.04 15718.78 5.484
+          name "Catalina thermal shrub 9"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_10 ThermalShrub {
+          translation 34869.45 15507.04 21.301
+          name "Catalina thermal shrub 10"
+        }
+        DEF THERMAL_SHRUB_11 ThermalShrub {
+          translation 35058.55 15754.27 38.034
+          name "Catalina thermal shrub 11"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_12 ThermalShrub {
+          translation 16739.06 27707.76 178.983
+          name "Catalina thermal shrub 12"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_13 ThermalShrub {
+          translation 16912.45 28026.8 107.249
+          name "Catalina thermal shrub 13"
+        }
+        DEF THERMAL_SHRUB_14 ThermalShrub {
+          translation 16519.82 28102.08 191.766
+          name "Catalina thermal shrub 14"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_15 ThermalShrub {
+          translation 29689.91 20273.88 90.284
+          name "Catalina thermal shrub 15"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_16 ThermalShrub {
+          translation 29720.15 19853.13 159.536
+          name "Catalina thermal shrub 16"
+        }
+        DEF THERMAL_SHRUB_17 ThermalShrub {
+          translation 30002.99 20144.57 162.436
+          name "Catalina thermal shrub 17"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_18 ThermalShrub {
+          translation 24994.99 14030.69 241.357
+          name "Catalina thermal shrub 18"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_19 ThermalShrub {
+          translation 25289.66 14255.13 288.238
+          name "Catalina thermal shrub 19"
+        }
+        DEF THERMAL_SHRUB_20 ThermalShrub {
+          translation 25086.78 14418.01 349.542
+          name "Catalina thermal shrub 20"
+          color 0.16 0.27 0.1
+        }
+        DEF THERMAL_SHRUB_21 ThermalShrub {
+          translation 21243.67 15453.32 237.904
+          name "Catalina thermal shrub 21"
+          color 0.21 0.31 0.13
+        }
+        DEF THERMAL_SHRUB_22 ThermalShrub {
+          translation 21138.36 15124.79 66.103
+          name "Catalina thermal shrub 22"
+        }
+        DEF THERMAL_SHRUB_23 ThermalShrub {
+          translation 21281.77 15249.72 162.494
+          name "Catalina thermal shrub 23"
+          color 0.16 0.27 0.1
+        }
       ]
     }
     DEF Deer Group {
       children [
+        DEF THERMAL_DEER_31 Deer {
+          translation 34986.2 15795.5 16.43
+          rotation 0 0 1 -1.128
+          name "Catalina deer 14(1)"
+          customData "150"
+        }
         DEF THERMAL_DEER_1 Deer {
           translation 23876 17007.2 203.127
           rotation 0 0 1 0.55
@@ -189,13 +295,133 @@ DEF Environment Group {
           name "Catalina deer 10"
           customData "106"
         }
+        DEF THERMAL_DEER_11 Deer {
+          translation 34804.01 15703.44 5.52
+          rotation 0 0 1 0.213
+          name "Catalina deer 11"
+          customData "117"
+        }
+        DEF THERMAL_DEER_12 Deer {
+          translation 34968.24 15703.13 20.56
+          rotation 0 0 1 -0.818
+          name "Catalina deer 12"
+          customData "128"
+        }
+        DEF THERMAL_DEER_13 Deer {
+          translation 34878.98 15633.63 24.85
+          rotation 0 0 1 2.934
+          name "Catalina deer 13"
+          customData "139"
+        }
+        DEF THERMAL_DEER_14 Deer {
+          translation 34928.75 15721.51 9.04
+          rotation 0 0 1 -1.128
+          name "Catalina deer 14"
+          customData "150"
+        }
+        DEF THERMAL_DEER_15 Deer {
+          translation 34833.14 15688.81 8.82
+          rotation 0 0 1 0.906
+          name "Catalina deer 15"
+          customData "161"
+        }
+        DEF THERMAL_DEER_16 Deer {
+          translation 34899.81 15646.46 25.67
+          rotation 0 0 1 -0.399
+          name "Catalina deer 16"
+          customData "172"
+        }
+        DEF THERMAL_DEER_17 Deer {
+          translation 35027.79 15672.28 41.28
+          rotation 0 0 1 2.689
+          name "Catalina deer 17"
+          customData "183"
+        }
+        DEF THERMAL_DEER_18 Deer {
+          translation 34885.89 15626.33 27.77
+          rotation 0 0 1 -1.475
+          name "Catalina deer 18"
+          customData "194"
+        }
+        DEF THERMAL_DEER_19 Deer {
+          translation 35041.43 15767.71 34.21
+          rotation 0 0 1 2.525
+          name "Catalina deer 19"
+          customData "205"
+        }
+        DEF THERMAL_DEER_20 Deer {
+          translation 35031.93 15740.46 32.12
+          rotation 0 0 1 2.566
+          name "Catalina deer 20"
+          customData "216"
+        }
+        DEF THERMAL_DEER_21 Deer {
+          translation 16662.36 27831.11 216.25
+          rotation 0 0 1 -2.643
+          name "Catalina deer 21"
+          customData "227"
+        }
+        DEF THERMAL_DEER_22 Deer {
+          translation 16683.82 27924.61 181.81
+          rotation 0 0 1 -2.325
+          name "Catalina deer 22"
+          customData "238"
+        }
+        DEF THERMAL_DEER_23 Deer {
+          translation 16721.79 27774.97 198.32
+          rotation 0 0 1 2.923
+          name "Catalina deer 23"
+          customData "249"
+        }
+        DEF THERMAL_DEER_24 Deer {
+          translation 29790.7 20036.95 109.79
+          rotation 0 0 1 -3.02
+          name "Catalina deer 24"
+          customData "260"
+        }
+        DEF THERMAL_DEER_25 Deer {
+          translation 29604.87 19978.11 161.9
+          rotation 0 0 1 -1.858
+          name "Catalina deer 25"
+          customData "271"
+        }
+        DEF THERMAL_DEER_26 Deer {
+          translation 29711.75 20025.02 115.83
+          rotation 0 0 1 2.374
+          name "Catalina deer 26"
+          customData "282"
+        }
+        DEF THERMAL_DEER_27 Deer {
+          translation 24909.6 14368.02 365.9
+          rotation 0 0 1 -1.16
+          name "Catalina deer 27"
+          customData "293"
+        }
+        DEF THERMAL_DEER_28 Deer {
+          translation 25069.34 14347.92 340.71
+          rotation 0 0 1 -0.67
+          name "Catalina deer 28"
+          customData "304"
+        }
+        DEF THERMAL_DEER_29 Deer {
+          translation 24904.1 14188.68 310.67
+          rotation 0 0 1 -0.467
+          name "Catalina deer 29"
+          customData "315"
+        }
+        DEF THERMAL_DEER_30 Deer {
+          translation 21012.15 15302.56 86.46
+          rotation 0 0 1 -1.261
+          name "Catalina deer 30"
+          customData "326"
+        }
       ]
     }
     DEF Forest Group {
       children [
         Forest {
           treesFiles [
-            "forest/catalina.forest"
+            "forest/catalina-density.forest"
           ]
           randomSeed 42
           groundTexture []

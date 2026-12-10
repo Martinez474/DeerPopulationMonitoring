@@ -2,7 +2,7 @@
 
 The RangeFinder supplies the first visible surface at each pixel.  Webots'
 recognition segmentation supplies the visible deer silhouette.  The remaining
-surfaces in this survey world are terrain, three shrub canopies, and sky.
+surfaces in this survey world are terrain, shrub canopies, and sky.
 Temperatures and emissivities are illustrative parameters, not measurements.
 """
 

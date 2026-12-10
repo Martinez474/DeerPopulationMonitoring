@@ -147,7 +147,7 @@ class WildlifeSurveyDrone(Supervisor):
         self.next_detection_time = camera_period / 1000.0
         self.thermal_frame_number = 0
         self.shrubs = [
-            node for number in range(1, 4)
+            node for number in range(1, 24)
             if (node := self.getFromDef(f"THERMAL_SHRUB_{number}")) is not None
         ]
         self.ground_truth_deer_nodes = [

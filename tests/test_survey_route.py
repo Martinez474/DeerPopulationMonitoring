@@ -148,7 +148,7 @@ class PatrolRouteLoadTests(unittest.TestCase):
             "maveric_patrol_route_test", controller_dir / "maveric_patrol.py",
         )
         module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"controller": types.SimpleNamespace(Robot=object)}):
+        with patch.dict(sys.modules, {"controller": types.SimpleNamespace(Supervisor=object, Keyboard=object)}):
             spec.loader.exec_module(module)
         cls.load_route_csv = staticmethod(module.load_route_csv)
 
