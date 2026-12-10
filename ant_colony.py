@@ -163,6 +163,10 @@ def select_waypoints(cells, count, elevation_breaks, slope_breaks, seed=42):
             "Waypoint count must be between 1 and the number of cells."
         )
 
+    has_land_cover = "land_cover" in cells[0]
+    if any(("land_cover" in cell) != has_land_cover for cell in cells):
+        raise ValueError("All map cells must either include land_cover or omit it.")
+
     for limits in (elevation_breaks, slope_breaks):
         if (
             len(limits) != 2
@@ -189,7 +193,8 @@ def select_waypoints(cells, count, elevation_breaks, slope_breaks, seed=42):
         if not 0 <= cell["slope"] <= 90:
             raise ValueError("Slope must be in degrees, between 0 and 90.")
 
-        if cell["land_cover"] not in ("forest", "open"):
+        land_cover = cell.get("land_cover") if has_land_cover else None
+        if has_land_cover and land_cover not in ("forest", "open"):
             raise ValueError("Land cover must be forest or open.")
 
         point = (cell["x"], cell["y"])
@@ -200,7 +205,8 @@ def select_waypoints(cells, count, elevation_breaks, slope_breaks, seed=42):
         coordinates.add(point)
 
         key = (
-            cell["land_cover"],
+            (land_cover,) if land_cover is not None else ()
+        ) + (
             classify(cell["elevation"], elevation_breaks),
             classify(cell["slope"], slope_breaks),
         )

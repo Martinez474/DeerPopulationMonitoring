@@ -84,7 +84,7 @@ NumPy accelerates thermal rendering; a Python fallback works without it.
 ## Integrated patrol, forest, and RGB detection
 
 `world/controllers/drone_startup/drone_startup.py` retains the one-line
-`DRONE_MODE` selector: `"patrol"` follows the launch-pad waypoints;
+`DRONE_MODE` selector: `"patrol"` follows precomputed terrain survey points;
 `"drone_tracker"` starts the manual survey near the herd.
 The manual survey starts in simulated thermal mode. Press **T** for RGB YOLO
 and press **T** again to return to thermal. `DETECTION_BACKEND` in
@@ -103,6 +103,31 @@ from the repository root with `python world/scripts/generate_island_forest.py`.
 These original positions include ocean areas. The forest can affect simulation
 performance. The thermal shrub model remains specific to the three survey
 shrubs; forest trees are not assigned individual material temperatures.
+
+### Precompute a terrain survey route
+
+From the repository root, run:
+
+```bash
+./world/scripts/generate_survey_route.py
+```
+
+The script reads `CatalinaTerrain.proto`, selects land points across elevation
+and slope bands, orders them with ant-colony optimization, and writes
+`world/controllers/maveric_patrol/survey_route.csv`. Edit the `DEFAULTS`
+settings near the top of the script, or override them for one run with flags
+such as `--waypoints 30 --candidate-spacing 750 --seed 7`. Run
+`./world/scripts/generate_survey_route.py --help` to see all options. Webots
+patrol mode loads this CSV; if it is absent, patrol uses its built-in
+waypoints. After optimization, each route leg is sampled against the terrain
+height grid and subdivided into clearance waypoints (250 m maximum spacing by
+default). Each sub-leg targets an altitude at least the configured clearance
+above its highest sampled terrain. The patrol controller reaches that target
+altitude before moving forward along the sub-leg. Set `--flight-clearance` and
+`--path-waypoint-spacing` to adjust these values. This is clearance relative to
+the terrain model, not live sensor-based terrain following; trees and other
+obstacles are not avoided. Forest density can be added later when satellite
+imagery is available.
 
 ## AI detection environment
 

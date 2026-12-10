@@ -19,16 +19,55 @@ Select controller "maveric_patrol" on the Mavic2Pro in Webots.
 The supplied flight tuning expects WorldInfo.basicTimeStep = 8 and
 WorldInfo.defaultDamping linear = 0.5, angular = 0.5.
 Takeoff height is relative to launch; route altitudes are absolute world Z.
-No obstacle avoidance or terrain following.
+Waypoint heights provide planned terrain clearance along sampled route legs.
+No obstacle avoidance is performed for trees or other objects.
 """
 
+import csv
 import math
+from pathlib import Path
 
 from controller import Robot
 
 
 def clamp(value, low, high):
     return min(max(value, low), high)
+
+
+def load_route_csv(filename):
+    """Load ordered absolute XYZ waypoints generated outside Webots."""
+    with Path(filename).open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        required = {"order", "x", "y", "z"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError("Route CSV must contain order, x, y, and z columns")
+        ordered_waypoints = []
+        seen_orders = set()
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                order = int(row["order"])
+                waypoint = tuple(float(row[key]) for key in ("x", "y", "z"))
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"Invalid order or XYZ coordinate on route CSV line {line_number}"
+                ) from error
+            if order < 1 or order in seen_orders:
+                raise ValueError(
+                    f"Invalid or duplicate waypoint order on route CSV line {line_number}"
+                )
+            if not all(math.isfinite(value) for value in waypoint):
+                raise ValueError(
+                    f"Non-finite XYZ coordinate on route CSV line {line_number}"
+                )
+            seen_orders.add(order)
+            ordered_waypoints.append((order, waypoint))
+    if not ordered_waypoints:
+        raise ValueError("Route CSV contains no survey waypoints")
+    ordered_waypoints.sort(key=lambda item: item[0])
+    if [order for order, _ in ordered_waypoints] != list(
+            range(1, len(ordered_waypoints) + 1)):
+        raise ValueError("Waypoint order values must be consecutive starting at 1")
+    return tuple(waypoint for _, waypoint in ordered_waypoints)
 
 
 class Mavic(Robot):
@@ -44,6 +83,7 @@ class Mavic(Robot):
     TARGET_PRECISION = 2.0
 
     ALTITUDE_PRECISION = 2.0
+    ROUTE_CSV = Path(__file__).with_name("survey_route.csv")
     # Absolute world X, Y, Z coordinates in meters, visited once in this order.
     WAYPOINTS = (
         (34460.2, 15170.1, 382.85),
@@ -101,7 +141,8 @@ class Mavic(Robot):
         )
         # Turn first; taper forward input near the target and while turning.
         if (self.target_index != 0 and distance >= self.TARGET_PRECISION
-                and abs(angle_left) < 0.3):
+                and abs(angle_left) < 0.3
+                and altitude >= target_z - self.ALTITUDE_PRECISION):
             pitch_disturbance = (self.MAX_PITCH_DISTURBANCE
                                  * min(distance / 10.0, 1.0)
                                  * max(0.0, 1.0 - abs(angle_left) / 0.3))
@@ -113,13 +154,39 @@ class Mavic(Robot):
             return
         start_x, start_y, start_z = self.gps.getValues()
         self.target_altitude = start_z + self.ALTITUDE_ABOVE_START
-        self.waypoints = [(start_x, start_y, self.target_altitude), *self.WAYPOINTS]
+        try:
+            patrol_waypoints = load_route_csv(self.ROUTE_CSV)
+            route_source = f"CSV: {self.ROUTE_CSV}"
+        except FileNotFoundError:
+            patrol_waypoints = self.WAYPOINTS
+            route_source = f"built-in fallback (CSV not found: {self.ROUTE_CSV})"
+        self.waypoints = [(start_x, start_y, self.target_altitude), *patrol_waypoints]
         self.route_complete = False
         self.target_heading = self.imu.getRollPitchYaw()[2]
-        print(f"Target altitude: {self.target_altitude:.2f} m "
-              f"({self.ALTITUDE_ABOVE_START:.1f} m above launch)")
-        print(f"Patrol waypoints: {self.waypoints}")
-        print("No obstacle avoidance or terrain following.")
+        print(f"[patrol] Route source: {route_source}", flush=True)
+        print(f"[patrol] Survey points loaded: {len(patrol_waypoints)}", flush=True)
+        print(
+            f"[patrol] Takeoff target: X={start_x:.2f}, Y={start_y:.2f}, "
+            f"Z={self.target_altitude:.2f} m "
+            f"({self.ALTITUDE_ABOVE_START:.1f} m above launch)",
+            flush=True,
+        )
+        print("[patrol] Survey route (absolute world XYZ, meters):", flush=True)
+        for index, (x, y, z) in enumerate(patrol_waypoints, start=1):
+            print(
+                f"[patrol]   {index:02d}: X={x:.2f}, Y={y:.2f}, Z={z:.2f}",
+                flush=True,
+            )
+        print(
+            "[patrol] Each leg waits for its planned terrain-clearance altitude "
+            "before forward travel.",
+            flush=True,
+        )
+        print(
+            "[patrol] Terrain clearance is precomputed from the height map; "
+            "trees and other obstacles are not avoided.",
+            flush=True,
+        )
 
         last_report = self.getTime()
         yaw_disturbance = pitch_disturbance = 0.0
