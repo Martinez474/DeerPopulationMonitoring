@@ -13,22 +13,58 @@ from detection import DeerDetection
 DAY_SECONDS = 600.0
 START_HOUR = 6.0
 DEER_DEFS = tuple(f"THERMAL_DEER_{number}" for number in range(1, 11))
+# Approximate 1991-2020 monthly daily low/high normals (C) for NOAA station
+# USW00023191, Avalon Catalina Airport. August is the default survey scenario.
+# Station elevation is about 488 m; local weather and shaded ground will differ.
+SURVEY_MONTH = 8
+CATALINA_MONTHLY_LOW_HIGH_C = (
+    (10.1, 16.6), (9.6, 15.7), (9.6, 16.3), (10.1, 17.7),
+    (11.1, 19.4), (12.7, 21.0), (15.2, 24.8), (16.8, 26.1),
+    (17.1, 25.7), (14.4, 22.6), (12.1, 19.3), (9.7, 15.7),
+)
 
 
 def hour_of_day(simulation_time: float, offset_hours: float = 0.0) -> float:
     return (START_HOUR + simulation_time * 24.0 / DAY_SECONDS + offset_hours) % 24.0
 
 
-def background_temperature_c(hour: float) -> float:
-    """Air/terrain reference warms during the day and cools overnight."""
+def background_temperature_c(hour: float, month: int = SURVEY_MONTH) -> float:
+    """Smooth daily air temperature between Catalina airport monthly normals."""
 
-    return 19.0 + 8.0 * math.cos(2.0 * math.pi * (hour - 15.0) / 24.0)
+    if not math.isfinite(hour) or not isinstance(month, int) or not 1 <= month <= 12:
+        raise ValueError("Hour must be finite and month must be 1 through 12")
+    low, high = CATALINA_MONTHLY_LOW_HIGH_C[month - 1]
+    return low + (high - low) * (1.0 + math.cos(2.0 * math.pi * (hour - 15.0) / 24.0)) / 2.0
 
 
 def sunlight_fraction(hour: float) -> float:
     """Daylight rises at 06:00, peaks at noon, and ends at 18:00."""
 
     return max(0.0, math.sin(math.pi * (hour - 6.0) / 12.0))
+
+
+def solar_heating_fraction(hour: float, time_constant_hours: float) -> float:
+    """Periodic first-order response to the illustrative daily solar cycle.
+
+    This solves d(response)/dh = (sunlight - response) / time_constant in
+    steady state. It represents thermal inertia, not measured temperatures or
+    actual weather, and remains deterministic when the survey clock jumps.
+    """
+
+    if not math.isfinite(hour) or not math.isfinite(time_constant_hours) or time_constant_hours <= 0:
+        raise ValueError("Hour must be finite and time constant must be positive and finite")
+    elapsed = (hour - 6.0) % 24.0
+    omega = math.pi / 12.0
+    omega_tau = omega * time_constant_hours
+    scale = 1.0 / (1.0 + omega_tau * omega_tau)
+    offset = scale * omega_tau
+    decay = math.exp(-12.0 / time_constant_hours)
+    dawn = offset * decay / -math.expm1(-12.0 / time_constant_hours)
+    dusk = offset + (dawn + offset) * decay
+    if elapsed < 12.0:
+        return (scale * (math.sin(omega * elapsed) - omega_tau * math.cos(omega * elapsed))
+                + (dawn + offset) * math.exp(-elapsed / time_constant_hours))
+    return dusk * math.exp(-(elapsed - 12.0) / time_constant_hours)
 
 
 def sunlight_direction(hour: float) -> list[float]:

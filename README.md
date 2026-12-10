@@ -33,8 +33,12 @@ rendering when installed in the Python environment Webots uses.
 
 1. **See:** Depth identifies the first visible surface. Webots segmentation
    marks visible deer pixels; shrub geometry identifies canopy surfaces.
-2. **Assign temperature:** Formulas simulate ground, shrub, fur, and sky
-   temperatures, including daytime warming and approximate infrared effects.
+2. **Assign temperature:** The air temperature follows an illustrative daily
+   cycle for Catalina Airport. Change `SURVEY_MONTH` in `thermal_detection.py`
+   to select the month. Direct sun warms soil and fur, while the three shrub
+   canopies shade parts of the scene. Soil retains heat after sunset and cools
+   toward the sky. Fur exchanges heat with the body and surrounding air.
+   Emissivity and atmospheric loss affect the apparent temperature.
 3. **Find warm regions:** After a slight blur, the detector groups unusually hot
    pixels and filters by size and shape. It uses temperatures and depth, without
    deer labels or known positions.
@@ -45,12 +49,17 @@ The purple-to-yellow color scale adjusts with the background temperature.
 Check its range on the HUD when comparing frames. A simulated day starts at
 **06:00** and lasts **ten simulation minutes**.
 
+The air temperature presets approximate [NOAA's 1991–2020 monthly normals](https://www.ncei.noaa.gov/access/search/datasets/normals-monthly-1991-2020/)
+for Avalon Catalina Airport (USW00023191).
+
 ## Current limits
 
-- Warm ground can cause false alarms. Hidden or distant deer can be missed.
+- Warm ground can cause false alarms. Deer that blend into the thermal
+  background, are hidden, or are too distant can be missed.
 - Counts are per frame; the system does not yet identify unique animals.
-- The visible sun shares the thermal clock. Heating follows preset rules,
-  without stored heat or gradual cooling. Sky artwork stays fixed; shadows are off.
+- The visible sun shares the thermal clock. The model uses approximate material
+  properties and simplified shrub shade. Terrain shadows, local weather, and
+  the seasonal solar path are outside the current model.
 - Known deer positions only score a console diagnostic and never alter detections.
 
 ## Performance
@@ -64,13 +73,14 @@ NumPy accelerates thermal rendering; a Python fallback works without it.
 | File | Purpose |
 | --- | --- |
 | [drone_tracker.py](world/controllers/drone_tracker/drone_tracker.py) | Flight, sensors, clock, and HUD |
+| [thermal_detection.py](world/controllers/drone_tracker/thermal_detection.py) | Survey clock, air temperature, and solar response |
 | [thermal_scene.py](world/controllers/drone_tracker/thermal_scene.py) | Temperature image |
 | [thermal_image_detection.py](world/controllers/drone_tracker/thermal_image_detection.py) | Hot-region detection |
 | [thermal_view.py](world/controllers/drone_tracker/thermal_view.py) | Blur and display colors |
 
 ## Next steps
 
-1. Add real solar position, weather, material properties, shade, and gradual heating.
+1. Model local solar position, weather, and terrain shadows.
 2. Validate against independent thermal observations.
 3. Validate or train YOLO26 for thermal images, then consider Kalman tracking.
 
